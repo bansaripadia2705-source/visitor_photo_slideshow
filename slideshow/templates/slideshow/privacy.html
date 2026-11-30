@@ -1,0 +1,104 @@
+{% extends "slideshow/base.html" %}
+{% block title %}Privacy{% endblock %}
+{% block content %}
+<style>
+  /* Privacy page styles (kept here so this page is one self-contained file). Scoped under .privacy. */
+  .privacy .hero{display:flex;gap:1rem;align-items:center;margin:.1rem 0 1.25rem}
+  .privacy .shield{flex:none;width:3.6rem;height:3.6rem;border-radius:16px;display:grid;place-items:center;color:#fff;
+    background:linear-gradient(135deg,var(--accent),#9b8cff);box-shadow:0 8px 20px rgba(91,61,245,.35);animation:pop .6s cubic-bezier(.2,1.2,.3,1) both}
+  .privacy .shield svg{width:1.9rem;height:1.9rem}
+  .privacy .shield path{stroke-dasharray:70;stroke-dashoffset:70;animation:draw 1s ease .5s forwards}
+  .privacy h1{margin:0 0 .15rem}
+  .privacy .lead{margin:0}
+  @keyframes pop{from{opacity:0;transform:scale(.5) rotate(-10deg)}to{opacity:1;transform:none}}
+  @keyframes draw{to{stroke-dashoffset:0}}
+
+  /* at-a-glance chips */
+  .privacy .chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.4rem;padding:0;list-style:none}
+  .privacy .chips li{padding:.35rem .8rem;border-radius:99px;background:var(--accent-soft);color:var(--accent-dark);font-size:.86rem;font-weight:700;
+    animation:rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(.35s + var(--i) * 80ms)}
+
+  /* retention timeline: bar fills from day 0 to the deletion day */
+  .privacy .timeline{margin:0 0 1.4rem;padding:1rem 1.1rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .privacy .timeline .row{display:flex;justify-content:space-between;font-size:.85rem;font-weight:700;color:var(--muted);margin-bottom:.55rem}
+  .privacy .track{position:relative;height:.7rem;border-radius:99px;background:#e7e4f5;overflow:visible}
+  .privacy .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--sun));transform-origin:left;transform:scaleX(0);animation:grow 1.6s cubic-bezier(.3,.7,.2,1) .6s forwards}
+  .privacy .dot{position:absolute;right:-.2rem;top:50%;width:1.1rem;height:1.1rem;margin-top:-.55rem;border-radius:50%;background:#fff;border:3px solid var(--accent);
+    box-shadow:0 2px 8px rgba(0,0,0,.25);opacity:0;animation:rise .4s ease 2s forwards}
+  .privacy .timeline p{margin:.7rem 0 0;font-size:.9rem;color:var(--muted)}
+  @keyframes grow{to{transform:scaleX(1)}}
+
+  /* fact cards: reveal in sequence, lift on hover */
+  .privacy .facts{list-style:none;margin:0;padding:0}
+  .privacy .facts li{position:relative;display:flex;gap:.9rem;padding:1rem;margin:0 0 .75rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);transition:transform .2s ease,box-shadow .2s ease,border-color .2s;
+    animation:rise .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(.5s + var(--i) * 110ms)}
+  .privacy .facts li:hover{transform:translateY(-3px);border-color:#c9c1f3;box-shadow:0 14px 28px rgba(23,20,43,.14)}
+  .privacy .ico{flex:none;width:2.5rem;height:2.5rem;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-dark);transition:transform .25s,background .25s,color .25s}
+  .privacy .facts li:hover .ico{transform:rotate(-8deg) scale(1.08);background:var(--accent);color:#fff}
+  .privacy .ico svg{width:1.3rem;height:1.3rem}
+  .privacy .facts strong{display:block;margin-bottom:.15rem}
+  .privacy .facts p{margin:0;color:#3d3a5c;font-size:.97rem;line-height:1.5}
+  @keyframes rise{from{opacity:0;transform:translateY(.9rem)}to{opacity:1;transform:none}}
+
+  @media (prefers-reduced-motion:reduce){
+    .privacy .shield,.privacy .shield path,.privacy .chips li,.privacy .fill,.privacy .dot,.privacy .facts li{animation:none}
+    .privacy .shield path{stroke-dashoffset:0}
+    .privacy .fill{transform:none}.privacy .dot{opacity:1}
+  }
+</style>
+
+<div class="privacy">
+  <div class="hero">
+    <span class="shield" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.4 3 7.5 7 9 4-1.5 7-4.6 7-9V6l-7-3Zm-3 9 2.2 2.2L15.5 10"/></svg></span>
+    <div>
+      <h1>Privacy and your photos</h1>
+      <p class="lead">Plain answers about what happens to your name and photos.</p>
+    </div>
+  </div>
+
+  <ul class="chips" aria-label="At a glance">
+    <li style="--i:0">Shown only on the venue screen</li>
+    <li style="--i:1">No email or phone stored</li>
+    <li style="--i:2">Deleted after {{ RETENTION_DAYS }} days</li>
+    <li style="--i:3">Delete any time</li>
+  </ul>
+
+  <div class="timeline" role="img" aria-label="Photos are deleted automatically after {{ RETENTION_DAYS }} days">
+    <div class="row"><span>Day 0 · uploaded</span><span>Day {{ RETENTION_DAYS }} · deleted</span></div>
+    <div class="track"><div class="fill"></div><span class="dot"></span></div>
+    <p>Every photo has a clock. When it runs out, the photo is removed automatically.</p>
+  </div>
+
+  <ul class="facts">
+    <li style="--i:0">
+      <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+      <div><strong>What is public</strong><p>Your name and your photos are shown on the venue screen. Nothing is posted online.</p></div>
+    </li>
+    <li style="--i:1">
+      <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>
+      <div><strong>What we store</strong><p>Your name, the photo (re-saved without location or camera data), and a random code in your browser cookie so we can recognise you next time. We do not store your email, phone number or IP address.</p></div>
+    </li>
+    <li style="--i:2">
+      <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <div><strong>How long</strong><p>Photos are deleted automatically after {{ RETENTION_DAYS }} days.</p></div>
+    </li>
+    <li style="--i:3">
+      <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></span>
+      <div><strong>Your control</strong><p>Open <em>My photos</em> to delete one photo or everything about you, instantly. The screen stops showing a deleted photo straight away.</p></div>
+    </li>
+    <li style="--i:4">
+      <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11a3 3 0 1 0 0-6M17 14c2.6.5 4 2.8 4 6"/></svg></span>
+      <div><strong>Other people in photos</strong><p>Only upload photos of others if they are happy to be shown.</p></div>
+    </li>
+    {% if MODERATION_REQUIRED %}
+    <li style="--i:5">
+      <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+      <div><strong>Moderation</strong><p>Photos are checked by a host before they appear.</p></div>
+    </li>
+    {% endif %}
+  </ul>
+
+  <a class="btn secondary" href="{% url 'home' %}">Back</a>
+</div>
+{% endblock %}

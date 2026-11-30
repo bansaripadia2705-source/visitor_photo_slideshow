@@ -1,0 +1,173 @@
+{% extends "slideshow/base.html" %}
+{% block title %}Add photos{% endblock %}
+{% block content %}
+<style>
+  /* Upload page styles and behaviour (kept here so this page is one self-contained file). Scoped under .up. */
+  @property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
+  .up .rise{animation:rise .65s cubic-bezier(.2,.8,.2,1) both}
+  .up .rise.d1{animation-delay:.08s}.up .rise.d2{animation-delay:.16s}.up .rise.d3{animation-delay:.24s}
+  @keyframes rise{from{opacity:0;transform:translateY(.9rem)}to{opacity:1;transform:none}}
+
+  /* drop zone: a slowly turning colour ring, icon that bobs, reacts to drag */
+  .up .drop{position:relative;isolation:isolate;border:0;background:transparent;padding:2rem 1rem 1.6rem;border-radius:var(--radius);gap:.3rem}
+  .up .drop::before{content:"";position:absolute;inset:-2px;z-index:-2;border-radius:calc(var(--radius) + 2px);
+    background:conic-gradient(from var(--a),#5b3df5,#ffc928,#27c3a5,#5b3df5);opacity:.55;animation:spin 9s linear infinite;transition:opacity .2s}
+  .up .drop::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:var(--radius);background:#fff;transition:background .2s}
+  .up .drop:hover::before,.up .drop.drag::before,.up .drop:focus-within::before{opacity:1;animation-duration:3s}
+  .up .drop:hover::after,.up .drop.drag::after{background:var(--accent-soft)}
+  .up .drop.drag{transform:scale(1.02);transition:transform .2s}
+  @keyframes spin{to{--a:360deg}}
+  .up .drop .icon{width:3.6rem;height:3.6rem;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:.35rem;animation:bob 3.4s ease-in-out infinite}
+  .up .drop.drag .icon{animation:none;transform:translateY(-.4rem) scale(1.1);background:var(--accent);color:#fff;transition:transform .2s}
+  .up .drop .icon svg{width:1.9rem;height:1.9rem}
+  @keyframes bob{50%{transform:translateY(-.35rem)}}
+  .up .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;margin-top:.5rem}
+  .up .chips span{padding:.15rem .65rem;border-radius:99px;background:#f2f0fb;color:var(--muted);font-size:.8rem;font-weight:600}
+
+  /* selected photos */
+  .up .previews{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem;margin:1rem 0 0;padding:0;list-style:none}
+  .up .previews li{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#ddd;box-shadow:0 4px 12px rgba(23,20,43,.22);
+    animation:pop .45s cubic-bezier(.2,1.3,.35,1) both;animation-delay:calc(var(--i,0) * 70ms)}
+  .up .previews li.leaving{opacity:0;transform:scale(.6);transition:opacity .2s,transform .2s}
+  @keyframes pop{from{opacity:0;transform:scale(.6) rotate(-6deg)}to{opacity:1;transform:none}}
+  .up .previews img{width:100%;height:100%;object-fit:cover;display:block}
+  .up .previews .x{position:absolute;right:.3rem;top:.3rem;width:1.7rem;height:1.7rem;padding:0;border:0;border-radius:50%;background:rgba(23,20,43,.7);color:#fff;font-size:1.1rem;line-height:1;cursor:pointer;display:grid;place-items:center;transition:background .15s,transform .15s}
+  .up .previews .x:hover{background:var(--danger);transform:scale(1.1)}
+  .up .previews li.bad{box-shadow:0 0 0 3px var(--danger)}
+  .up .previews li.bad::after{content:attr(data-why);position:absolute;left:0;right:0;bottom:0;padding:.25rem .3rem;background:var(--danger);color:#fff;font-size:.7rem;font-weight:700;text-align:center}
+
+  /* capacity meter */
+  .up .meter{margin:.9rem 0 0;display:none}
+  .up .meter.on{display:block}
+  .up .meter .bar{height:.45rem;border-radius:99px;background:#e2dff2;overflow:hidden}
+  .up .meter .fill{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--accent),#9b8cff);transition:width .4s cubic-bezier(.2,.8,.2,1)}
+  .up .meter.full .fill{background:linear-gradient(90deg,#17794f,#37d67a)}
+  .up .meter.over .fill{background:var(--danger)}
+  .up .count{margin:.45rem 0 0;font-size:.9rem;color:var(--muted)}
+  .up .count.warn{color:var(--danger);font-weight:600}
+
+  /* confirmation tick card (same pattern as the join page) */
+  .up .check{position:relative;transition:background .2s,border-color .2s}
+  .up .check input{position:absolute;opacity:0;width:1.4rem;height:1.4rem;margin:0}
+  .up .check .box{flex:none;width:1.4rem;height:1.4rem;margin-top:.1rem;border:2px solid #9d92e8;border-radius:7px;background:#fff;display:grid;place-items:center;transition:background .2s,border-color .2s,transform .2s}
+  .up .check .box svg{width:.9rem;height:.9rem;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .25s ease .05s}
+  .up .check input:checked + .box{background:var(--accent);border-color:var(--accent);transform:scale(1.08)}
+  .up .check input:checked + .box svg{stroke-dashoffset:0}
+  .up .check:has(input:checked){background:#e2dcff;border-color:var(--accent)}
+  .up .check input:focus-visible + .box{box-shadow:0 0 0 4px rgba(91,61,245,.25)}
+
+  /* submit button: live label, moving stripes while uploading */
+  .up .btn.go{position:relative;overflow:hidden}
+  .up .btn.go.busy{background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.18) 0 .8rem,transparent .8rem 1.6rem);background-size:200% 100%;animation:stripes 1s linear infinite}
+  @keyframes stripes{to{background-position:-2.3rem 0}}
+  .up .privacy-note{margin:1rem 0 0;text-align:center;color:var(--muted);font-size:.86rem}
+
+  @media (prefers-reduced-motion:reduce){
+    .up .rise,.up .drop::before,.up .drop .icon,.up .previews li,.up .btn.go.busy{animation:none}
+    .up .check .box svg,.up .meter .fill{transition:none}
+  }
+</style>
+
+<div class="up">
+  <h1 class="rise">Hi {{ visitor.name }}</h1>
+  <p class="lead rise d1">Pick up to {{ MAX_FILES }} photos. They play on the screen as soon as they're uploaded, and you get your own slide show too.</p>
+
+  <form method="post" enctype="multipart/form-data" id="upload-form" class="rise d2" data-max="{{ MAX_FILES }}" data-mb="{{ MAX_FILE_MB }}">{% csrf_token %}
+    <label class="drop" for="id_photos" id="drop">
+      <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 9"/></svg></span>
+      <span class="big">Choose photos</span>
+      <span class="small">Tap here, or drop photos on this box</span>
+      <span class="chips" aria-hidden="true"><span>JPEG · PNG · WebP</span><span>{{ MAX_FILE_MB }} MB each</span><span>up to {{ MAX_FILES }}</span></span>
+      <input id="id_photos" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required>
+    </label>
+
+    <ul class="previews" id="previews" aria-label="Selected photos"></ul>
+    <div class="meter" id="meter" aria-hidden="true"><div class="bar"><span class="fill" id="fill"></span></div></div>
+    <p class="count" id="count" aria-live="polite"></p>
+
+    <label class="check">
+      <input type="checkbox" name="confirm">
+      <span class="box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span>
+      <span>I took these photos or have permission to share them, and anyone clearly shown is happy to appear on the screen.</span>
+    </label>
+
+    <button class="btn go" type="submit" id="submit">Show on screen</button>
+  </form>
+
+  {% if photo_count %}<a class="btn rise d3" href="{% url 'my_slideshow' %}">&#9654; Play my slide show ({{ photo_count }})</a>{% endif %}
+  <a class="btn secondary rise d3" href="{% url 'me' %}">My photos &amp; delete</a>
+  <p class="privacy-note">Photos are re-saved without location data and deleted after {{ RETENTION_DAYS }} days.</p>
+</div>
+
+<script>
+  // Progressive enhancement only: the form works without this script and the server re-checks everything.
+  (function () {
+    "use strict";
+    var form = document.getElementById("upload-form"), input = document.getElementById("id_photos");
+    var list = document.getElementById("previews"), count = document.getElementById("count");
+    var meter = document.getElementById("meter"), fill = document.getElementById("fill");
+    var drop = document.getElementById("drop"), submit = document.getElementById("submit");
+    var MAX = parseInt(form.dataset.max, 10), MAX_BYTES = parseInt(form.dataset.mb, 10) * 1024 * 1024;
+    var OK_TYPES = ["image/jpeg", "image/png", "image/webp"];
+    var urls = [], files = [], canEdit = false;
+    try { canEdit = typeof DataTransfer === "function" && !!new DataTransfer().files; } catch (e) {}
+
+    function why(f, i) {
+      if (OK_TYPES.indexOf(f.type) === -1) return "Not JPEG/PNG/WebP";
+      if (f.size > MAX_BYTES) return "Too big";
+      if (i >= MAX) return "Over limit";
+      return "";
+    }
+
+    function push() {                      // write our (possibly trimmed) list back into the real input
+      var dt = new DataTransfer();
+      files.forEach(function (f) { dt.items.add(f); });
+      input.files = dt.files;
+    }
+
+    function render() {
+      urls.forEach(URL.revokeObjectURL); urls = [];
+      list.textContent = "";
+      var bad = 0;
+      files.forEach(function (f, i) {
+        var li = document.createElement("li"), img = document.createElement("img"), reason = why(f, i);
+        li.style.setProperty("--i", Math.min(i, 8));
+        if (reason) { li.className = "bad"; li.dataset.why = reason; bad++; }
+        var u = URL.createObjectURL(f); urls.push(u);
+        img.src = u; img.alt = ""; li.appendChild(img);
+        if (canEdit) {
+          var x = document.createElement("button");
+          x.type = "button"; x.className = "x"; x.textContent = "\u00d7";
+          x.setAttribute("aria-label", "Remove photo " + (i + 1));
+          x.addEventListener("click", function () {
+            li.classList.add("leaving");
+            setTimeout(function () { files.splice(i, 1); push(); render(); }, 200);
+          });
+          li.appendChild(x);
+        }
+        list.appendChild(li);
+      });
+
+      var n = files.length;
+      meter.className = "meter" + (n ? " on" : "") + (n > MAX ? " over" : n === MAX ? " full" : "");
+      fill.style.width = Math.min(100, (n / MAX) * 100) + "%";
+      count.className = "count" + (bad ? " warn" : "");
+      count.textContent = !n ? "" : bad
+        ? bad + (bad === 1 ? " photo won\u2019t upload" : " photos won\u2019t upload") + " \u2014 remove " + (bad === 1 ? "it" : "them") + " first."
+        : n + " of " + MAX + " selected";
+      submit.textContent = n ? "Show " + n + (n === 1 ? " photo" : " photos") + " on screen" : "Show on screen";
+    }
+
+    input.addEventListener("change", function () { files = Array.prototype.slice.call(input.files); render(); });
+    ["dragenter", "dragover"].forEach(function (e) { drop.addEventListener(e, function () { drop.classList.add("drag"); }); });
+    ["dragleave", "drop"].forEach(function (e) { drop.addEventListener(e, function () { drop.classList.remove("drag"); }); });
+    form.addEventListener("submit", function () {
+      submit.disabled = true; submit.classList.add("busy"); submit.textContent = "Uploading\u2026";
+    });
+    window.addEventListener("pageshow", function () {
+      submit.disabled = false; submit.classList.remove("busy");
+      files = Array.prototype.slice.call(input.files); render();
+    });
+  })();
+</script>
+{% endblock %}

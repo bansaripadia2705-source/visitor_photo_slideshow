@@ -1,0 +1,106 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photo wall display</title>
+  <style>
+    /* Big-screen display. Everything is sized in vmin/vw/vh so it scales from a laptop to a 4K TV.
+       System fonts only: the venue may have no internet. */
+    :root{--sun:#ffc928;--paper:#fffdf9;--ink:#1b1838;--hand:"Bradley Hand","Segoe Print","Comic Sans MS",cursive}
+    html,body{margin:0;height:100%;overflow:hidden;cursor:none;color:#fff;
+      font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;background:#0a0918}
+
+    /* ---- animated backdrop: slow-drifting colour orbs + vignette ---- */
+    .bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#2a2468 0%,#17142b 58%,#0a0918 100%)}
+    .orb{position:absolute;border-radius:50%;filter:blur(8vmin);opacity:.5;will-change:transform}
+    .o1{width:60vmin;height:60vmin;left:-10vmin;top:-12vmin;background:#5b3df5;animation:drift1 38s ease-in-out infinite alternate}
+    .o2{width:52vmin;height:52vmin;right:-8vmin;bottom:-14vmin;background:#ff7a59;opacity:.32;animation:drift2 46s ease-in-out infinite alternate}
+    .o3{width:44vmin;height:44vmin;left:42vw;top:48vh;background:#27c3a5;opacity:.22;animation:drift3 52s ease-in-out infinite alternate}
+    @keyframes drift1{to{transform:translate(38vw,22vh) scale(1.25)}}
+    @keyframes drift2{to{transform:translate(-34vw,-26vh) scale(.85)}}
+    @keyframes drift3{to{transform:translate(-30vw,-34vh) scale(1.3)}}
+    .bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.5) 100%)}
+
+    /* ---- photo cards (display.js toggles .on and sets --tilt) ---- */
+    .card{position:absolute;inset:0;margin:auto;width:fit-content;height:fit-content;z-index:2;
+      background:var(--paper);padding:1.6vmin 1.6vmin 10.5vmin;border-radius:.5vmin;
+      box-shadow:0 .4vmin .8vmin rgba(0,0,0,.35),0 3vmin 9vmin rgba(0,0,0,.65);
+      opacity:0;transform:translateY(6vh) rotate(calc(var(--tilt,0deg) + 6deg)) scale(.9);
+      transition:opacity .9s ease,transform 1s cubic-bezier(.2,.9,.25,1.05)}
+    .card.on{opacity:1;transform:rotate(var(--tilt,0deg))}
+    /* gloss sweep across the photo as it lands */
+    .frame{position:relative;overflow:hidden;background:#ddd}
+    .frame::after{content:"";position:absolute;inset:0;pointer-events:none;
+      background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-120%)}
+    .card.on .frame::after{transform:translateX(120%);transition:transform 1.4s ease .5s}
+    /* slow Ken Burns zoom while the photo is on screen */
+    .frame img{display:block;max-width:78vw;max-height:66vh;object-fit:contain;transform:scale(1);transition:transform 16s linear}
+    .card.on .frame img{transform:scale(1.07)}
+    .card figcaption{position:absolute;left:1.6vmin;right:1.6vmin;bottom:2.6vmin;text-align:center;
+      font:600 4.2vmin/1.1 var(--hand);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0}
+    .card.on figcaption{animation:cap .9s cubic-bezier(.2,.8,.2,1) .6s both}
+    @keyframes cap{from{opacity:0;transform:translateY(1.6vmin)}to{opacity:1;transform:none}}
+
+    /* ---- idle screen ---- */
+    #idle{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem}
+    .stack{position:relative;width:30vmin;height:22vmin;margin-bottom:4vmin}
+    .stack i{position:absolute;top:0;width:15vmin;height:19vmin;background:var(--paper);border-radius:.4vmin;
+      box-shadow:0 2vmin 5vmin rgba(0,0,0,.5);padding:1vmin 1vmin 4vmin;animation:bob 5s ease-in-out infinite}
+    .stack i::before{content:"";display:block;width:100%;height:100%}
+    .stack i:nth-child(1){left:0;--r:-10deg;transform:rotate(-10deg)}.stack i:nth-child(1)::before{background:linear-gradient(160deg,#5b3df5,#9b8cff)}
+    .stack i:nth-child(2){left:7.5vmin;top:1vmin;--r:2deg;z-index:1;animation-delay:-1.6s}.stack i:nth-child(2)::before{background:linear-gradient(160deg,#ffd23f,#ff8a5b)}
+    .stack i:nth-child(3){right:0;--r:11deg;animation-delay:-3.2s}.stack i:nth-child(3)::before{background:linear-gradient(160deg,#27c3a5,#2b6fd9)}
+    @keyframes bob{0%,100%{transform:translateY(0) rotate(var(--r,0deg))}50%{transform:translateY(-2vmin) rotate(calc(var(--r,0deg) + 2deg))}}
+    #idle h1{font-size:6vmin;margin:0 0 2.5vmin;letter-spacing:-.02em;font-weight:800}
+    #idle p{font-size:3vmin;margin:0;color:#cfcaf5}
+    #idle strong,#join strong{color:var(--sun)}
+
+    /* ---- corner chrome ---- */
+    .chrome{position:absolute;z-index:3;display:flex;align-items:center;gap:1.4vmin;padding:1.1vmin 2.2vmin;border-radius:99px;
+      background:rgba(10,9,24,.55);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+    #brand{left:2.5vw;top:2.5vh;font-weight:700;font-size:2.3vmin;letter-spacing:.02em}
+    #brand .mark{width:2.6vmin;height:2.6vmin;border-radius:.4vmin;transform:rotate(-7deg);flex:none;
+      background:linear-gradient(135deg,#5b3df5,var(--sun));border:.35vmin solid var(--paper);border-bottom-width:.8vmin}
+    #clock{color:#cfcaf5;font-weight:600;font-variant-numeric:tabular-nums;padding-left:1.4vmin;border-left:1px solid rgba(255,255,255,.2)}
+    #join{right:2.5vw;bottom:2.5vh;margin:0;font-size:2.2vmin;color:#d8d4f7}
+    .live{width:1.2vmin;height:1.2vmin;border-radius:50%;background:#37d67a;flex:none;animation:ping 2s ease-out infinite}
+    @keyframes ping{0%{box-shadow:0 0 0 0 rgba(55,214,122,.6)}80%,100%{box-shadow:0 0 0 1.6vmin rgba(55,214,122,0)}}
+
+    @media (prefers-reduced-motion:reduce){
+      .orb,.stack i,.live{animation:none}
+      .card{transition:opacity .3s;transform:none}
+      .card.on{transform:rotate(var(--tilt,0deg))}
+      .frame img{transition:none}.card.on .frame img{transform:none}
+      .card.on .frame::after{display:none}
+      .card.on figcaption{animation:none;opacity:1}
+    }
+  </style>
+</head>
+<body data-next-url="{% url 'display_next' %}" data-status-url="{% url 'display_status' %}">
+  <div class="bg" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span></div>
+
+  <div class="chrome" id="brand"><span class="mark" aria-hidden="true"></span>Photo wall<span id="clock" aria-hidden="true"></span></div>
+
+  <figure class="card" id="card-a"><div class="frame"><img alt=""></div><figcaption></figcaption></figure>
+  <figure class="card" id="card-b"><div class="frame"><img alt=""></div><figcaption></figcaption></figure>
+
+  <section id="idle">
+    <div class="stack" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h1>Be the first photo on this wall</h1>
+    <p>Open <strong>{{ join_url }}</strong> on your phone</p>
+  </section>
+
+  <p class="chrome" id="join"><span class="live" aria-hidden="true"></span>Add yours: <strong>{{ join_url }}</strong></p>
+
+  <script src="{% static 'slideshow/display.js' %}"></script>
+  <script>
+    // Cosmetic only: a small clock in the corner. The slideshow logic lives in display.js.
+    (function () {
+      var el = document.getElementById("clock");
+      function tick() { el.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+      tick(); setInterval(tick, 15000);
+    })();
+  </script>
+</body>
+</html>

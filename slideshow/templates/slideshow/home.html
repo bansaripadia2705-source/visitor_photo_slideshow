@@ -1,0 +1,92 @@
+{% extends "slideshow/base.html" %}
+{% block title %}Welcome{% endblock %}
+{% block content %}
+<style>
+  /* Home page styles (kept here so this page is one self-contained file). Scoped under .home. */
+  .home{--r:var(--radius)}
+
+  /* animated deck: three photos take turns coming to the front, then fly "up to the screen" */
+  .home .stage{position:relative;height:15rem;margin:.25rem 0 1.25rem;display:flex;justify-content:center;align-items:flex-end}
+  .home .stage::before{content:"";position:absolute;left:50%;bottom:.2rem;width:12rem;height:1.4rem;transform:translateX(-50%);
+    background:radial-gradient(ellipse,rgba(23,20,43,.28),transparent 70%);filter:blur(4px)}
+  .home .deck{position:relative;width:9.5rem;height:12rem;margin-bottom:.9rem}
+  .home .pic{position:absolute;inset:0;background:var(--paper);border-radius:4px;padding:.55rem .55rem 2.3rem;
+    box-shadow:0 12px 28px rgba(23,20,43,.3);opacity:0;animation:cycle 9s cubic-bezier(.45,.05,.3,1) infinite;will-change:transform}
+  .home .pic::before{content:"";display:block;width:100%;height:100%;border-radius:2px}
+  .home .pic span{position:absolute;left:0;right:0;bottom:.6rem;text-align:center;font:600 1.05rem/1 var(--hand);color:var(--ink)}
+  .home .p1::before{background:linear-gradient(160deg,#5b3df5,#9b8cff)}
+  .home .p2::before{background:linear-gradient(160deg,#ffd23f,#ff8a5b)}
+  .home .p3::before{background:linear-gradient(160deg,#27c3a5,#2b6fd9)}
+  .home .p1{animation-delay:0s}
+  .home .p2{animation-delay:-6s}
+  .home .p3{animation-delay:-3.2s}
+  @keyframes cycle{
+    0%,26%{opacity:1;z-index:3;transform:translate(0,0) rotate(-3deg) scale(1)}
+    33%{opacity:0;z-index:3;transform:translate(.4rem,-7rem) rotate(7deg) scale(.96)}
+    34%{opacity:0;z-index:1;transform:translate(1rem,1.4rem) rotate(8deg) scale(.88)}
+    38%,60%{opacity:1;z-index:1;transform:translate(1.1rem,1rem) rotate(7deg) scale(.9)}
+    66%,92%{opacity:1;z-index:2;transform:translate(-.9rem,.5rem) rotate(-8deg) scale(.95)}
+    100%{opacity:1;z-index:3;transform:translate(0,0) rotate(-3deg) scale(1)}
+  }
+
+  /* one-time entrance for the text and buttons */
+  .home .rise{animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+  .home .rise.d1{animation-delay:.1s}.home .rise.d2{animation-delay:.2s}.home .rise.d3{animation-delay:.3s}
+  @keyframes rise{from{opacity:0;transform:translateY(.9rem)}to{opacity:1;transform:none}}
+
+  .home h1{font-size:2.1rem;text-wrap:balance}
+  .home .lead{max-width:26rem;margin-left:auto;margin-right:auto}
+
+  /* primary button: soft sheen on hover, pulsing ring to draw the eye */
+  .home .btn.cta{position:relative;overflow:hidden;animation:ring 3.2s ease-out 1.2s infinite}
+  .home .btn.cta::after{content:"";position:absolute;inset:0;transform:translateX(-120%);
+    background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transition:transform .6s ease}
+  .home .btn.cta:hover::after{transform:translateX(120%)}
+  @keyframes ring{0%{box-shadow:0 4px 14px rgba(91,61,245,.28),0 0 0 0 rgba(91,61,245,.35)}70%,100%{box-shadow:0 4px 14px rgba(91,61,245,.28),0 0 0 .9rem rgba(91,61,245,0)}}
+
+  /* how it works: this really is a sequence, so the numbers carry information */
+  .home .steps{list-style:none;margin:2rem 0 0;padding:1.1rem 1rem;display:grid;gap:.9rem;background:var(--surface);
+    border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);counter-reset:s}
+  .home .steps li{display:flex;gap:.85rem;align-items:center;counter-increment:s;font-size:.97rem}
+  .home .steps li::before{content:counter(s);flex:none;width:2rem;height:2rem;border-radius:50%;display:grid;place-items:center;
+    background:var(--accent-soft);color:var(--accent-dark);font-weight:800}
+  .home .steps b{display:block;line-height:1.25}
+  .home .steps small{color:var(--muted);font-size:.86rem}
+  .home .trust{margin:1.1rem 0 0;text-align:center;color:var(--muted);font-size:.88rem}
+
+  @media (prefers-reduced-motion:reduce){
+    .home .pic{animation:none;opacity:0}
+    .home .p1{opacity:1;transform:rotate(-3deg)}
+    .home .p2{opacity:1;transform:translate(1.1rem,1rem) rotate(7deg) scale(.9);z-index:1}
+    .home .p3{opacity:1;transform:translate(-.9rem,.5rem) rotate(-8deg) scale(.95);z-index:2}
+    .home .rise,.home .btn.cta{animation:none}
+  }
+</style>
+
+<div class="home">
+  <div class="stage" aria-hidden="true">
+    <div class="deck">
+      <div class="pic p1"><span>Aisha</span></div>
+      <div class="pic p2"><span>Rahul</span></div>
+      <div class="pic p3"><span>Bansrilal</span></div>
+    </div>
+  </div>
+
+  <div class="center">
+    <h1 class="rise">Put your photo on the big screen</h1>
+    <p class="lead rise d1">Add a photo and it appears on the display in this room within seconds.</p>
+  </div>
+
+  <div class="rise d2">
+    <a class="btn cta" href="{% url 'register' %}">I'm new here</a>
+    <a class="btn secondary" href="{% url 'returning' %}">I've been here before</a>
+  </div>
+
+  <ol class="steps rise d3" aria-label="How it works">
+    <li><span><b>Tell us your name</b><small>Takes ten seconds, no email needed.</small></span></li>
+    <li><span><b>Pick your photos</b><small>JPEG, PNG or WebP, straight from your phone.</small></span></li>
+    <li><span><b>Watch them play</b><small>They show on the venue screen right away.</small></span></li>
+  </ol>
+  <p class="trust">Photos are deleted automatically after {{ RETENTION_DAYS }} days.</p>
+</div>
+{% endblock %}

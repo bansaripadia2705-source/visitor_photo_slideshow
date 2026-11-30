@@ -1,0 +1,18 @@
+/* TV / big-screen display. Sizes use vmin/vw so it scales from a laptop to a 4K TV. */
+:root{--hand:"Bradley Hand","Segoe Print","Comic Sans MS",cursive;--sun:#ffc928}
+html,body{margin:0;height:100%;overflow:hidden;cursor:none;font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;color:#fff;
+  background:radial-gradient(ellipse at 50% 30%,#2e2870 0%,#17142b 58%,#0a0918 100%)}
+body::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.45) 100%)}
+.card{position:absolute;inset:0;margin:auto;width:fit-content;height:fit-content;background:#fffdf9;padding:1.6vmin 1.6vmin 10vmin;border-radius:.4vmin;
+  box-shadow:0 .4vmin .8vmin rgba(0,0,0,.35),0 3vmin 9vmin rgba(0,0,0,.65);
+  opacity:0;transform:translateY(3vh) rotate(calc(var(--tilt,0deg) + 3deg)) scale(.96);
+  transition:opacity .9s ease,transform .9s cubic-bezier(.2,.8,.2,1);z-index:1}
+.card.on{opacity:1;transform:rotate(var(--tilt,0deg))}
+.card img{display:block;max-width:78vw;max-height:68vh;object-fit:contain;background:#ddd}
+.card figcaption{position:absolute;left:1.6vmin;right:1.6vmin;bottom:2.6vmin;text-align:center;font:600 4.2vmin/1.1 var(--hand);color:#1b1838;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#idle{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem;z-index:1}
+#idle h1{font-size:6vmin;margin:0 0 2.5vmin;letter-spacing:-.02em;font-weight:800}
+#idle p{font-size:3vmin;margin:0;color:#cfcaf5}
+#idle strong,#join strong{color:var(--sun)}
+#join{position:absolute;right:2.5vw;bottom:2.5vh;margin:0;padding:1vmin 2vmin;font-size:2.1vmin;color:#d8d4f7;background:rgba(10,9,24,.55);border:1px solid rgba(255,255,255,.14);border-radius:99px;backdrop-filter:blur(6px);z-index:2}
+@media (prefers-reduced-motion:reduce){.card{transition:opacity .3s}}

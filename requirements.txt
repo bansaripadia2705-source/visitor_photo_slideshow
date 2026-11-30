@@ -1,0 +1,6 @@
+Django>=5.1,<5.3   # 5.1+ needed for sqlite transaction_mode
+Pillow>=10.3
+python-dotenv>=1.0
+whitenoise>=6.6
+gunicorn>=22.0
+requests>=2.31   # only used by scripts/concurrent_upload_demo.py

@@ -1,0 +1,118 @@
+{% extends "slideshow/base.html" %}
+{% block title %}Join{% endblock %}
+{% block content %}
+<style>
+  /* Join page styles (kept here so this page is one self-contained file). Scoped under .reg. */
+  .reg .rise{animation:rise .65s cubic-bezier(.2,.8,.2,1) both}
+  .reg .rise.d1{animation-delay:.08s}.reg .rise.d2{animation-delay:.16s}.reg .rise.d3{animation-delay:.24s}
+  @keyframes rise{from{opacity:0;transform:translateY(.9rem)}to{opacity:1;transform:none}}
+
+  /* live preview: shows how the name will look under a photo on the big screen */
+  .reg .preview{display:flex;align-items:center;gap:1rem;margin:0 0 1.25rem;padding:1rem;border-radius:var(--radius);
+    background:linear-gradient(180deg,var(--wall-2),var(--wall));color:#cfcaf5;box-shadow:var(--shadow);overflow:hidden;position:relative}
+  .reg .preview::before{content:"";position:absolute;width:9rem;height:9rem;right:-2rem;top:-3rem;border-radius:50%;background:#5b3df5;opacity:.45;filter:blur(30px);animation:glow 6s ease-in-out infinite alternate}
+  @keyframes glow{to{transform:translate(-3rem,2rem) scale(1.3)}}
+  .reg .polaroid{position:relative;flex:none;width:6.2rem;background:var(--paper);padding:.4rem .4rem 1.7rem;border-radius:3px;
+    box-shadow:0 8px 20px rgba(0,0,0,.45);transform:rotate(-5deg);transition:transform .4s cubic-bezier(.2,1.2,.3,1);animation:sway 5s ease-in-out infinite}
+  .reg .polaroid.typing{transform:rotate(2deg) scale(1.06);animation:none}
+  .reg .polaroid::before{content:"";display:block;aspect-ratio:1;border-radius:2px;background:linear-gradient(160deg,#ffd23f,#ff8a5b 55%,#5b3df5)}
+  .reg .polaroid span{position:absolute;left:.3rem;right:.3rem;bottom:.4rem;text-align:center;font:600 .95rem/1 var(--hand);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .reg .polaroid span.ghost{color:#b4b0c9}
+  @keyframes sway{50%{transform:rotate(-2deg) translateY(-.3rem)}}
+  .reg .preview p{position:relative;margin:0;font-size:.92rem;line-height:1.45}
+  .reg .preview b{display:block;color:#fff;font-size:1rem;margin-bottom:.1rem}
+
+  /* name field with counter */
+  .reg .field{position:relative}
+  .reg .field input{padding-right:3.6rem}
+  .reg .counter{position:absolute;right:.9rem;top:50%;transform:translateY(-50%);font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums;pointer-events:none}
+  .reg .counter.near{color:#b36a00;font-weight:700}
+  .reg input[aria-invalid="true"]{border-color:var(--danger);background:var(--danger-soft)}
+  .reg .error{animation:rise .3s ease both}
+  .reg .shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97) both}
+  @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+  /* consent card with an animated tick */
+  .reg .check{position:relative;transition:background .2s,border-color .2s}
+  .reg .check input{position:absolute;opacity:0;width:1.4rem;height:1.4rem;margin:0}
+  .reg .check .box{flex:none;width:1.4rem;height:1.4rem;margin-top:.1rem;border:2px solid #9d92e8;border-radius:7px;background:#fff;display:grid;place-items:center;transition:background .2s,border-color .2s,transform .2s}
+  .reg .check .box svg{width:.9rem;height:.9rem;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .25s ease .05s}
+  .reg .check input:checked + .box{background:var(--accent);border-color:var(--accent);transform:scale(1.08)}
+  .reg .check input:checked + .box svg{stroke-dashoffset:0}
+  .reg .check:has(input:checked){background:#e2dcff;border-color:var(--accent)}
+  .reg .check input:focus-visible + .box{box-shadow:0 0 0 4px rgba(91,61,245,.25)}
+
+  .reg .privacy-note{display:flex;align-items:center;gap:.5rem;justify-content:center;margin:1rem 0 0;color:var(--muted);font-size:.86rem}
+  .reg .privacy-note svg{width:1rem;height:1rem;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+  .reg .btn .spin{display:none;width:1rem;height:1rem;margin-right:.5rem;vertical-align:-.15rem;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+  .reg .btn.busy .spin{display:inline-block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  @media (prefers-reduced-motion:reduce){
+    .reg .rise,.reg .preview::before,.reg .polaroid,.reg .error,.reg .shake{animation:none}
+    .reg .polaroid.typing{transform:rotate(-5deg)}
+    .reg .check .box svg{transition:none}
+  }
+</style>
+
+<div class="reg">
+  <h1 class="rise">Tell us who you are</h1>
+  <p class="lead rise d1">Your name appears under your photos on the screen.</p>
+
+  <div class="preview rise d1" aria-hidden="true">
+    <div class="polaroid" id="polaroid"><span id="pname" class="ghost">Your name</span></div>
+    <p><b>This is how it will look</b>Your name shows under each photo, in handwriting, on the venue screen.</p>
+  </div>
+
+  <form method="post" novalidate id="join-form">{% csrf_token %}
+    <label for="id_name">Your name</label>
+    <div class="field">
+      <input id="id_name" name="name" maxlength="50" autocomplete="given-name" required value="{{ form.name.value|default_if_none:'' }}"{% if form.name.errors %} aria-invalid="true" aria-describedby="name-err"{% endif %}>
+      <span class="counter" id="counter" aria-hidden="true">0/50</span>
+    </div>
+    {% for e in form.name.errors %}<p class="error" id="name-err">{{ e }}</p>{% endfor %}
+
+    <label class="check">
+      <input type="checkbox" name="consent" {% if form.consent.value %}checked{% endif %}>
+      <span class="box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span>
+      <span>I agree that my name and the photos I upload will be shown publicly on the screen in this venue. Photos are deleted after {{ RETENTION_DAYS }} days, and I can delete them myself at any time. <a href="{% url 'privacy' %}">Details</a></span>
+    </label>
+    {% for e in form.consent.errors %}<p class="error">{{ e }}</p>{% endfor %}
+
+    <button class="btn" type="submit" id="go"><span class="spin" aria-hidden="true"></span><span id="go-label">Continue</span></button>
+  </form>
+
+  <p class="privacy-note">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    No email, phone number or location is collected.
+  </p>
+</div>
+
+<script>
+  // Progressive enhancement only: the form works without this script.
+  (function () {
+    var input = document.getElementById("id_name"), pname = document.getElementById("pname");
+    var pol = document.getElementById("polaroid"), counter = document.getElementById("counter");
+    var form = document.getElementById("join-form"), go = document.getElementById("go"), label = document.getElementById("go-label");
+    var t;
+    function sync() {
+      var v = input.value.replace(/\s+/g, " ").trim();
+      pname.textContent = v || "Your name";          // textContent: never parsed as HTML
+      pname.className = v ? "" : "ghost";
+      counter.textContent = input.value.length + "/50";
+      counter.className = "counter" + (input.value.length >= 40 ? " near" : "");
+    }
+    input.addEventListener("input", function () {
+      sync(); pol.classList.add("typing"); clearTimeout(t);
+      t = setTimeout(function () { pol.classList.remove("typing"); }, 700);
+    });
+    sync();
+    if (input.getAttribute("aria-invalid") === "true" || document.querySelector(".reg .error")) {
+      form.classList.add("shake");
+    }
+    form.addEventListener("submit", function () { go.classList.add("busy"); label.textContent = "Joining…"; });
+    window.addEventListener("pageshow", function () { go.classList.remove("busy"); label.textContent = "Continue"; });
+  })();
+</script>
+{% endblock %}

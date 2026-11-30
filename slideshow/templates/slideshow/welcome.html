@@ -1,0 +1,135 @@
+{% extends "slideshow/base.html" %}
+{% block title %}Your recovery code{% endblock %}
+{% block content %}
+<style>
+  /* Recovery-code page styles and behaviour (kept here so this page is one self-contained file). Scoped under .wel. */
+  .wel{position:relative}
+  .wel .rise{animation:rise .65s cubic-bezier(.2,.8,.2,1) both}
+  .wel .rise.d1{animation-delay:.12s}.wel .rise.d2{animation-delay:.24s}.wel .rise.d3{animation-delay:.36s}.wel .rise.d4{animation-delay:.48s}
+  @keyframes rise{from{opacity:0;transform:translateY(.9rem)}to{opacity:1;transform:none}}
+
+  /* success badge: the ring draws itself, then the tick */
+  .wel .badge{display:flex;justify-content:center;margin:.2rem 0 1rem}
+  .wel .badge svg{width:5rem;height:5rem;overflow:visible;filter:drop-shadow(0 8px 16px rgba(55,214,122,.35))}
+  .wel .badge .disc{fill:#37d67a;transform-origin:center;animation:pop .5s cubic-bezier(.2,1.4,.4,1) .1s both}
+  .wel .badge .ring{fill:none;stroke:#37d67a;stroke-width:2;stroke-dasharray:151;stroke-dashoffset:151;transform:rotate(-90deg);transform-origin:center;animation:draw .8s ease .05s forwards}
+  .wel .badge .tick{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;animation:draw .45s ease .55s forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+
+  .wel h1,.wel .lead{text-align:center}
+
+  /* the code: dark card, characters flip in one by one, soft glow */
+  .wel .vault{position:relative;margin:1.2rem 0 0;padding:1.4rem 1rem 1.1rem;border-radius:var(--radius);color:#cfcaf5;text-align:center;overflow:hidden;
+    background:linear-gradient(180deg,var(--wall-2),var(--wall));box-shadow:0 14px 34px rgba(23,20,43,.35)}
+  .wel .vault::before{content:"";position:absolute;width:12rem;height:12rem;left:50%;top:-6rem;margin-left:-6rem;border-radius:50%;background:#5b3df5;opacity:.5;filter:blur(36px);animation:glow 5s ease-in-out infinite alternate}
+  @keyframes glow{to{transform:translateX(3rem) scale(1.25);opacity:.35}}
+  .wel .vault small{position:relative;display:block;font-size:.82rem;font-weight:600;margin-bottom:.55rem}
+  .wel .code{position:relative;display:flex;justify-content:center;flex-wrap:wrap;gap:.1rem;margin:0;padding:0;background:none;box-shadow:none;border-radius:0;
+    font:700 2.1rem/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;color:var(--sun);user-select:all;word-break:keep-all}
+  .wel .code .ch{display:inline-block;animation:flip .55s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--i) * 70ms + .7s);transform-origin:50% 100%}
+  @keyframes flip{from{opacity:0;transform:rotateX(90deg) translateY(.6rem)}to{opacity:1;transform:none}}
+
+  .wel .copy{position:relative;margin-top:1rem;display:inline-flex;align-items:center;gap:.5rem;padding:.55rem 1.1rem;border:1px solid rgba(255,255,255,.25);border-radius:99px;
+    background:rgba(255,255,255,.1);color:#fff;font:inherit;font-weight:700;font-size:.92rem;cursor:pointer;transition:background .2s,transform .1s}
+  .wel .copy:hover{background:rgba(255,255,255,.2)}
+  .wel .copy:active{transform:scale(.97)}
+  .wel .copy.done{background:#37d67a;border-color:#37d67a;color:#0d3a22}
+  .wel .copy svg{width:1.05rem;height:1.05rem;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+  /* "shown once" warning: border pulses gently so it can't be missed */
+  .wel .callout{align-items:center;margin:1.1rem 0;animation:warn 2.6s ease-in-out 1.6s infinite}
+  .wel .callout .ico{flex:none;width:1.6rem;height:1.6rem;border-radius:50%;background:#ffc928;color:#5a4300;font-weight:800;display:grid;place-items:center}
+  @keyframes warn{0%,100%{box-shadow:0 0 0 0 rgba(255,201,40,0)}50%{box-shadow:0 0 0 .35rem rgba(255,201,40,.35)}}
+
+  /* confetti burst (made by the script below, removed after it finishes) */
+  .wel .confetti{position:fixed;left:0;right:0;top:0;height:0;pointer-events:none;z-index:20;overflow:visible}
+  .wel .confetti i{position:absolute;left:50%;top:0;width:.55rem;height:.9rem;border-radius:2px;opacity:0;animation:fall var(--t) cubic-bezier(.2,.6,.4,1) var(--d) forwards}
+  @keyframes fall{0%{opacity:1;transform:translate(0,2rem) rotate(0)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
+
+  @media (prefers-reduced-motion:reduce){
+    .wel .rise,.wel .badge .disc,.wel .vault::before,.wel .callout,.wel .code .ch{animation:none}
+    .wel .badge .ring,.wel .badge .tick{animation:none;stroke-dashoffset:0}
+  }
+</style>
+
+<div class="wel">
+  <div class="badge rise" aria-hidden="true">
+    <svg viewBox="0 0 56 56">
+      <circle class="disc" cx="28" cy="28" r="22"/>
+      <circle class="ring" cx="28" cy="28" r="24"/>
+      <path class="tick" d="M19 29l6.5 6.5L38 22"/>
+    </svg>
+  </div>
+
+  <h1 class="rise d1">You're in</h1>
+  <p class="lead rise d1">This phone is now recognised. To come back from a different phone or browser, you'll need your name and this code:</p>
+
+  <div class="vault rise d2">
+    <small>Your recovery code</small>
+    <p class="code" id="code" aria-label="Recovery code">{{ code }}</p>
+    <button type="button" class="copy" id="copy" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+      <span id="copy-label">Copy code</span>
+    </button>
+  </div>
+
+  <p class="callout rise d3" role="note"><span class="ico" aria-hidden="true">!</span><span>It is shown only once. Take a screenshot or write it down.</span></p>
+  <a class="btn rise d4" href="{% url 'upload' %}">Add a photo</a>
+</div>
+
+<script>
+  // Cosmetic + convenience only: the code is plain text in the page without this script.
+  (function () {
+    "use strict";
+    var codeEl = document.getElementById("code"), text = codeEl.textContent.trim();
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // 1) characters flip in one by one (textContent only; the aria-label keeps it readable for screen readers)
+    if (!reduce) {
+      codeEl.textContent = "";
+      text.split("").forEach(function (c, i) {
+        var s = document.createElement("span");
+        s.className = "ch"; s.style.setProperty("--i", i); s.setAttribute("aria-hidden", "true");
+        s.textContent = c; codeEl.appendChild(s);
+      });
+    }
+
+    // 2) copy button (shown only if the browser can copy)
+    var btn = document.getElementById("copy"), label = document.getElementById("copy-label");
+    function done() {
+      btn.classList.add("done"); label.textContent = "Copied!";
+      setTimeout(function () { btn.classList.remove("done"); label.textContent = "Copy code"; }, 2000);
+    }
+    function fallback() {
+      var r = document.createRange(); r.selectNodeContents(codeEl);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      try { if (document.execCommand("copy")) done(); } catch (e) {}
+    }
+    btn.hidden = false;
+    btn.addEventListener("click", function () {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else { fallback(); }
+    });
+
+    // 3) one confetti burst
+    if (!reduce) {
+      var box = document.createElement("div"); box.className = "confetti"; box.setAttribute("aria-hidden", "true");
+      var colors = ["#5b3df5", "#ffc928", "#27c3a5", "#ff7a59", "#9b8cff"];
+      for (var i = 0; i < 36; i++) {
+        var p = document.createElement("i");
+        p.style.background = colors[i % colors.length];
+        p.style.setProperty("--x", (Math.random() * 90 - 45) + "vw");
+        p.style.setProperty("--y", (35 + Math.random() * 45) + "vh");
+        p.style.setProperty("--r", (Math.random() * 720 - 360) + "deg");
+        p.style.setProperty("--d", (Math.random() * 0.25).toFixed(2) + "s");
+        p.style.setProperty("--t", (1.6 + Math.random() * 1.1).toFixed(2) + "s");
+        box.appendChild(p);
+      }
+      document.querySelector(".wel").appendChild(box);
+      setTimeout(function () { box.remove(); }, 3200);
+    }
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "slideshow/base.html" %}
+{% block title %}My photos{% endblock %}
+{% block content %}
+<style>
+  /* My-photos page styles (kept here so this page is one self-contained file). Scoped under .me. */
+  .me .head{display:flex;align-items:center;gap:1rem;margin:.1rem 0 1.4rem}
+  .me .avatar{flex:none;width:3.4rem;height:3.4rem;border-radius:50%;display:grid;place-items:center;font-size:1.5rem;font-weight:800;color:#fff;
+    background:linear-gradient(135deg,var(--accent),#9b8cff);box-shadow:0 6px 16px rgba(91,61,245,.35);animation:pop .6s cubic-bezier(.2,1.2,.3,1) both}
+  .me h1{margin:0;font-size:1.6rem;line-height:1.15;overflow-wrap:anywhere}
+  .me .count{display:inline-block;margin-top:.3rem;padding:.1rem .65rem;border-radius:99px;background:var(--accent-soft);color:var(--accent-dark);font-size:.82rem;font-weight:700}
+  @keyframes pop{from{opacity:0;transform:scale(.5) rotate(-12deg)}to{opacity:1;transform:none}}
+
+  /* photo wall: polaroids drop in one after another, straighten on hover */
+  .me .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1.1rem;margin:0 0 1.5rem}
+  .me .photo{margin:0;background:var(--paper);padding:.5rem .5rem .65rem;border-radius:4px;box-shadow:0 6px 18px rgba(23,20,43,.16);
+    transform:rotate(var(--tilt,0deg));transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,opacity .3s;
+    animation:drop .65s cubic-bezier(.2,.9,.25,1.1) both;animation-delay:calc(var(--i,0) * 90ms)}
+  .me .photo:nth-child(odd){--tilt:-1.1deg}
+  .me .photo:nth-child(even){--tilt:1.1deg}
+  .me .photo:hover,.me .photo:focus-within{transform:rotate(0) translateY(-4px) scale(1.02);box-shadow:0 14px 28px rgba(23,20,43,.24)}
+  .me .photo.leaving{opacity:0;transform:scale(.85) rotate(5deg)}
+  @keyframes drop{from{opacity:0;transform:translateY(-1.2rem) rotate(calc(var(--tilt) + 5deg)) scale(.92)}to{opacity:1;transform:rotate(var(--tilt))}}
+  .me .frame{position:relative;overflow:hidden;border-radius:2px;background:linear-gradient(90deg,#e6e3f3 25%,#f3f1fa 50%,#e6e3f3 75%);background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+  .me .frame img{display:block;width:100%;aspect-ratio:1;object-fit:cover;transition:transform .6s ease}
+  .me .photo:hover .frame img{transform:scale(1.06)}
+  @keyframes shimmer{to{background-position:-200% 0}}
+  .me .badge{position:absolute;left:.4rem;top:.4rem;margin:0;background:#fff3c4;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+  .me .photo .btn{margin-top:.55rem}
+
+  /* empty state */
+  .me .empty{padding:2.2rem 1rem;border:2px dashed #cfc9ee;border-radius:var(--radius);background:#fff;margin:0 0 1.25rem}
+  .me .empty svg{display:block;width:3rem;height:3rem;margin:0 auto .6rem;color:var(--accent);animation:float 3.6s ease-in-out infinite}
+  .me .empty b{display:block;color:var(--ink);margin-bottom:.15rem}
+  @keyframes float{50%{transform:translateY(-.5rem)}}
+
+  /* account section */
+  .me details.zone{margin-top:2rem;padding:0;border:1px solid var(--line);border-radius:var(--radius);background:#fff;box-shadow:var(--shadow)}
+  .me details.zone summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:1rem 1.1rem;font-weight:700}
+  .me details.zone summary::-webkit-details-marker{display:none}
+  .me details.zone summary::after{content:"";width:.6rem;height:.6rem;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .25s}
+  .me details.zone[open] summary::after{transform:rotate(-135deg)}
+  .me .zone-body{padding:0 1.1rem 1.1rem;animation:fade .35s ease both}
+  @keyframes fade{from{opacity:0;transform:translateY(-.4rem)}to{opacity:1;transform:none}}
+  .me .zone-body .btn:first-child{margin-top:0}
+  .me .danger-box{margin-top:1.4rem;padding:1rem;border:1px solid #f0c4c6;background:var(--danger-soft);border-radius:12px}
+  .me .danger-box h3{margin:0 0 .25rem;font-size:1rem;color:var(--danger)}
+  .me .danger-box p{margin:0 0 .2rem;font-size:.9rem;color:#6b2b2e}
+
+  @media (min-width:520px){.me .grid{grid-template-columns:repeat(3,1fr)}}
+  @media (prefers-reduced-motion:reduce){
+    .me .avatar,.me .photo,.me .frame,.me .empty svg,.me .zone-body{animation:none}
+    .me .photo:hover,.me .photo:focus-within{transform:rotate(var(--tilt,0deg))}
+  }
+</style>
+
+<div class="me">
+  <div class="head">
+    <span class="avatar" aria-hidden="true">{{ visitor.name|first|upper }}</span>
+    <div>
+      <h1>{{ visitor.name }}'s photos</h1>
+      {% if photos %}<span class="count">{{ photos|length }} on the wall</span>{% endif %}
+    </div>
+  </div>
+
+  {% if photos %}
+  <div class="grid">
+  {% for p in photos %}
+    <figure class="photo" style="--i:{{ forloop.counter0 }}">
+      <div class="frame">
+        <img src="{% url 'photo_image' p.pk %}" alt="Photo you uploaded" loading="lazy">
+        {% if p.status == 'pending' %}<span class="badge">Waiting for approval</span>{% endif %}
+      </div>
+      <form method="post" action="{% url 'delete_photo' p.pk %}" class="del">{% csrf_token %}<button class="btn danger ghost small" type="submit">Delete</button></form>
+    </figure>
+  {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty center">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 9"/></svg>
+    <b>No photos yet</b>
+    You haven't added any photos yet.
+  </div>
+  {% endif %}
+
+  {% if photos %}<a class="btn" href="{% url 'my_slideshow' %}">&#9654; Play slide show</a>{% endif %}
+  <a class="btn{% if photos %} secondary{% endif %}" href="{% url 'upload' %}">{% if photos %}Add more photos{% else %}Add your first photo{% endif %}</a>
+
+  <details class="zone">
+    <summary>Your account</summary>
+    <div class="zone-body">
+      <form method="post" action="{% url 'new_code' %}">{% csrf_token %}<button class="btn secondary" type="submit">Get a new recovery code</button></form>
+      <form method="post" action="{% url 'signout' %}">{% csrf_token %}<button class="btn secondary" type="submit">Sign out of this device</button></form>
+      <div class="danger-box">
+        <h3>Delete everything</h3>
+        <p>This removes your name and every photo, immediately.</p>
+        <form method="post" action="{% url 'delete_me' %}" onsubmit="return confirm('Delete your name and all your photos?')">{% csrf_token %}<button class="btn danger" type="submit">Delete everything about me</button></form>
+      </div>
+    </div>
+  </details>
+</div>
+
+<script>
+  // Cosmetic + safety only: confirm a single delete, and shrink the card away while the request is sent.
+  document.querySelectorAll("form.del").forEach(function (f) {
+    f.addEventListener("submit", function (e) {
+      if (!confirm("Delete this photo?")) { e.preventDefault(); return; }
+      f.closest(".photo").classList.add("leaving");
+    });
+  });
+</script>
+{% endblock %}

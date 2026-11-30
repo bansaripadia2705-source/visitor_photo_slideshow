@@ -1,0 +1,124 @@
+{% extends "slideshow/base.html" %}
+{% block title %}Welcome back{% endblock %}
+{% block content %}
+<style>
+  /* Welcome-back page styles (kept here so this page is one self-contained file). Scoped under .ret. */
+  .ret .rise{animation:rise .65s cubic-bezier(.2,.8,.2,1) both}
+  .ret .rise.d1{animation-delay:.08s}.ret .rise.d2{animation-delay:.16s}.ret .rise.d3{animation-delay:.24s}
+  @keyframes rise{from{opacity:0;transform:translateY(.9rem)}to{opacity:1;transform:none}}
+
+  /* padlock that opens when the code looks complete */
+  .ret .lockwrap{display:flex;justify-content:center;margin:.2rem 0 1rem}
+  .ret .lock{position:relative;width:5.2rem;height:5.2rem;border-radius:50%;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--wall-2),var(--wall));box-shadow:0 10px 26px rgba(23,20,43,.3);animation:floaty 4.5s ease-in-out infinite}
+  .ret .lock::before{content:"";position:absolute;inset:-.5rem;border-radius:50%;border:2px solid rgba(91,61,245,.35);animation:pulse 2.8s ease-out infinite}
+  .ret .lock svg{width:2.4rem;height:2.4rem;overflow:visible}
+  .ret .lock .body{fill:var(--sun)}
+  .ret .lock .dot{fill:var(--wall)}
+  .ret .lock .shackle{fill:none;stroke:#e9e5ff;stroke-width:2.4;stroke-linecap:round;transform-origin:7px 10px;transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
+  .ret .lock.open .shackle{transform:translateY(-3.5px) rotate(-28deg)}
+  .ret .lock.open{box-shadow:0 10px 30px rgba(55,214,122,.45)}
+  .ret .lock.open::before{border-color:rgba(55,214,122,.6)}
+  @keyframes floaty{50%{transform:translateY(-.4rem)}}
+  @keyframes pulse{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+
+  .ret h1{text-align:center}
+  .ret .lead{text-align:center}
+
+  /* fields */
+  .ret .panel{margin-top:.5rem}
+  .ret .panel label:first-of-type{margin-top:0}
+  .ret .field{position:relative}
+  .ret .field .status{position:absolute;right:.9rem;top:50%;width:1.3rem;height:1.3rem;margin-top:-.65rem;border-radius:50%;background:#37d67a;display:grid;place-items:center;
+    transform:scale(0);transition:transform .3s cubic-bezier(.3,1.5,.5,1);pointer-events:none}
+  .ret .field .status svg{width:.8rem;height:.8rem;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .ret .field.ok .status{transform:scale(1)}
+  .ret .field.ok input{border-color:#37d67a;padding-right:3rem}
+  .ret input.code{font:700 1.25rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;text-align:center}
+  .ret input.code::placeholder{letter-spacing:.18em;font-weight:400}
+  .ret .error{display:flex;gap:.5rem;align-items:flex-start;margin:0 0 1rem;padding:.75rem .9rem;border-radius:12px;background:var(--danger-soft);border:1px solid #f0c4c6;animation:rise .3s ease both}
+  .ret .error::before{content:"!";flex:none;width:1.25rem;height:1.25rem;border-radius:50%;background:var(--danger);color:#fff;font-size:.8rem;font-weight:800;display:grid;place-items:center;margin-top:.1rem}
+  .ret .field-error{margin:.4rem 0 0;font-size:.9rem;color:var(--danger);font-weight:600}
+  .ret .shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97) both}
+  @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+  .ret .btn .spin{display:none;width:1rem;height:1rem;margin-right:.5rem;vertical-align:-.15rem;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+  .ret .btn.busy .spin{display:inline-block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .ret .help{margin:1.1rem 0 0;padding:.9rem 1rem;border-radius:12px;background:var(--accent-soft);font-size:.9rem;color:var(--muted)}
+  .ret .help b{color:var(--ink)}
+
+  @media (prefers-reduced-motion:reduce){
+    .ret .rise,.ret .lock,.ret .lock::before,.ret .error,.ret .shake{animation:none}
+    .ret .lock .shackle,.ret .field .status{transition:none}
+  }
+</style>
+
+<div class="ret">
+  <div class="lockwrap rise" aria-hidden="true">
+    <div class="lock" id="lock">
+      <svg viewBox="0 0 24 24">
+        <path class="shackle" d="M7 10V7a5 5 0 0 1 10 0v3"/>
+        <rect class="body" x="4" y="10" width="16" height="11" rx="2.5"/>
+        <circle class="dot" cx="12" cy="15" r="1.6"/>
+      </svg>
+    </div>
+  </div>
+
+  <h1 class="rise d1">Welcome back</h1>
+  <p class="lead rise d1">On the same phone you used before? Just <a href="{% url 'home' %}">open the start page</a>. On a new device, enter your name and recovery code.</p>
+
+  <form method="post" novalidate class="panel rise d2" id="back-form">{% csrf_token %}
+    {% for e in form.non_field_errors %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
+
+    <label for="id_name">Your name</label>
+    <div class="field" id="name-field">
+      <input id="id_name" name="name" maxlength="50" required autocomplete="given-name" value="{{ form.name.value|default_if_none:'' }}">
+      <span class="status" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span>
+    </div>
+    {% for e in form.name.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+
+    <label for="id_code">Recovery code</label>
+    <div class="field" id="code-field">
+      <input class="code" id="id_code" name="code" maxlength="20" required autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH">
+      <span class="status" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span>
+    </div>
+    {% for e in form.code.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+
+    <button class="btn" type="submit" id="go"><span class="spin" aria-hidden="true"></span><span id="go-label">Continue</span></button>
+  </form>
+
+  <p class="help rise d3"><b>Lost your code?</b> Ask a host at the venue, or just add photos again as a new visitor.</p>
+</div>
+
+<script>
+  // Progressive enhancement only: the form works without this script (the server accepts any case and with or without the dash).
+  (function () {
+    var name = document.getElementById("id_name"), code = document.getElementById("id_code");
+    var nameField = document.getElementById("name-field"), codeField = document.getElementById("code-field");
+    var lock = document.getElementById("lock"), form = document.getElementById("back-form");
+    var go = document.getElementById("go"), label = document.getElementById("go-label");
+
+    function sync() {
+      var nameOk = name.value.trim().length > 0;
+      var raw = code.value.replace(/[^A-Za-z0-9]/g, "");
+      var codeOk = raw.length >= 8;
+      nameField.classList.toggle("ok", nameOk);
+      codeField.classList.toggle("ok", codeOk);
+      lock.classList.toggle("open", nameOk && codeOk);
+    }
+    code.addEventListener("input", function () {
+      var raw = code.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+      code.value = raw.length > 4 ? raw.slice(0, 4) + "-" + raw.slice(4) : raw;   // ABCD-EFGH
+      sync();
+    });
+    name.addEventListener("input", sync);
+    sync();
+
+    if (document.querySelector(".ret .error, .ret .field-error")) { form.classList.add("shake"); code.focus(); }
+    form.addEventListener("submit", function () { go.classList.add("busy"); label.textContent = "Checking…"; });
+    window.addEventListener("pageshow", function () { go.classList.remove("busy"); label.textContent = "Continue"; });
+  })();
+</script>
+{% endblock %}
